@@ -1,0 +1,8 @@
+﻿fastapi[standard]
+numpy 
+openai 
+sqlalchemy 
+aiosqlite 
+greenlet
+bcrypt
+pyjwt
