@@ -69,6 +69,28 @@ async def login_handler(
     return {"access_token": access_token}
 
 
+@router.delete("/users", summary="회원탈퇴 API", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    user_id: int = Depends(verify_user),
+    session=Depends(get_async_session),
+):
+    stmt = select(User).where(User.id == user_id)
+    user: User | None = await session.scalar(stmt)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="user not found"
+        )
+    # 1. hard delete : 물리적 삭제
+    # await session.delete(user)
+    # await session.commit()
+
+    # 2. soft delete : 실제로 삭제 하지 않고 개인정보 마스킹
+    user.soft_delete()
+    await session.commit()
+
+    return
+
+
 @router.post(
     "/health-profiles",
     summary="건강 프로필 생성 API",

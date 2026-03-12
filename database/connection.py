@@ -1,8 +1,15 @@
 ﻿from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy import event
 
 DATABASE_URL = "sqlite+aiosqlite:///./test.db"
 
 async_engine = create_async_engine(DATABASE_URL)
+
+
+@event.listens_for(async_engine.sync_engine, "connect")
+def enable_sqlite_fk(dbapi_connection, connection_record):
+    dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
 
 # sessionmaker 대신 async_sessionmaker 사용
 AsyncSessionFactory = async_sessionmaker(

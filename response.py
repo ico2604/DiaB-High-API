@@ -1,5 +1,5 @@
-﻿from pydantic import BaseModel
-from datetime import datetime
+﻿from pydantic import BaseModel, computed_field
+from datetime import datetime, timezone, timedelta
 
 
 class UserResponse(BaseModel):

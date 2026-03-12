@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from config import settings
 
-SECRET_KEY = ""
+SECRET_KEY = ""  # settings.JWT_SECRET_KEY
 http_bearer = HTTPBearer()
 
 
@@ -27,6 +27,10 @@ def verify_access_token(access_token: str) -> dict:
     except jwt.DecodeError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid token"
+        )
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="token expired"
         )
     return payload
 

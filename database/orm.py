@@ -1,6 +1,21 @@
-﻿from datetime import datetime
-from sqlalchemy import String, DateTime, Integer, Float, Boolean, func, ForeignKey
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+﻿from datetime import datetime, timezone
+from sqlalchemy import (
+    String,
+    DateTime,
+    Integer,
+    Float,
+    Boolean,
+    func,
+    ForeignKey,
+    event,
+)
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    Session,
+    with_loader_criteria,
+)
 
 
 class Base(DeclarativeBase):
@@ -10,17 +25,39 @@ class Base(DeclarativeBase):
 class User(Base):
     __tablename__ = "user"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(256), unique=True)
     password_hash: Mapped[str] = mapped_column(String(256))
     create_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    def soft_delete(self):
+        self.email = f"deleted_user:{self.id}"
+        self.deleted_at = datetime.now(tz=timezone.utc)
+
+    @event.listens_for(Session, "do_orm_execute")
+    def _add_filtering_criteria(execute_state):
+        if execute_state.is_select:
+            execute_state.statement = execute_state.statement.options(
+                with_loader_criteria(
+                    User,
+                    lambda cls: cls.deleted_at.is_(None),
+                    include_aliases=True,
+                )
+            )
 
 
 class HealthProfile(Base):
     __tablename__ = "health_profile"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), unique=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "user.id", ondelete="CASCADE"
+        ),  # user가 삭제되면 HealthProfile도 함께 삭제
+        unique=True,
+    )
 
     age: Mapped[int] = mapped_column(Integer)
     height_cm: Mapped[float] = mapped_column(Float)
@@ -33,7 +70,9 @@ class HealthRiskPrediction(Base):
     __tablename__ = "health_risk_prediction"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), unique=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE")
+    )  # user가 삭제되면 HealthRiskPrediction 함께 삭제
     # 당뇨병 위험도
     diabetes_probability: Mapped[float] = mapped_column(Float)
     # 고혈압 위험도
